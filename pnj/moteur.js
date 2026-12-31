@@ -4481,6 +4481,12 @@ function skinIt(m,uni,opt){m.onBeforeCompile=s=>{Object.assign(s.uniforms,uni);
 function poser(D,mode,t,I){const a=D.bones.map(()=>[0,0,0]),r={y:0,z:0,rx:0,rz:0},T=t*2*PI,ty=D.opt.type,o=D.opt;const add=(n,x=0,y=0,z=0)=>{const i=I[n];if(i===undefined)return;a[i][0]+=x;a[i][1]+=y;a[i][2]+=z},both=(n,x,y=0,z=0)=>{add(n+'L',x,y,z);add(n+'R',x,-y,-z)};
   const w=ss(0,.35,t)*(1-ss(.38,.52,t)),h=ss(.38,.52,t)*(1-ss(.68,1,t)),f=ss(.05,.62,t);
   const tail=(k,v,s=1)=>{for(let i=0;i<4;i++)add('q'+i,v*(1-i*.2),S(T*s-i*.8)*k*(1+i*.25))};
+  if(ty==='ver'){ // planté dans le sol : il ondule, se cabre puis plonge ; en marche il avance sous le sable, seul le dos dépasse
+    const m=mode==='marche'||mode==='course',kk=mode==='cri'?ss(0,.2,t)*(1-ss(.8,1,t)):0;for(let i=1;i<6;i++){const v='v'+i;if(mode==='repos')add(v,.03*S(T-i*.7),0,.045*S(T-i*.5));else if(m)add(v,.05*S(T-i),0,.09*S(T-i*.9));else if(mode==='attaque')add(v,-.15*w+(i<3?.26:.04)*h);else if(mode==='cri')add(v,-.13*kk,0,.03*kk*S(t*40-i));else add(v,(i===1?1.25:-.36)*f,0,(i===1?.35:.05)*f)}
+    add('tete',mode==='attaque'?-.4*w-.3*h:mode==='cri'?-.35*kk:mode==='repos'?.05*S(T-3):0);add('mach',mode==='attaque'?.28*w-.3*ss(.5,.62,t)*(1-ss(.8,1,t)):mode==='cri'?.3*kk+.05*kk*S(t*70):mode==='mort'?.12*f:.06+.08*S(T*2));r.z=mode==='attaque'?.1*h:0;return{a,r}}
+  if(ty==='chauve'){const n=mode==='repos'?9:mode==='marche'?3:mode==='course'?2:mode==='attaque'?2:4,p=T*n,q=mode==='mort'?0:1,am=mode==='marche'?.5:.6,kk=mode==='cri'?ss(0,.2,t)*(1-ss(.8,1,t)):0,g=q*(1-.6*h);
+    both('a1',0,.12*C(p)*g,(am*S(p)+.12)*g-.75*(1-q)*f);both('a2',0,-.1*C(p)*g+.5*(1-q)*f,.3*S(p-.7)*g+.55*(1-q)*f);both('a3',0,.12*S(p-1.2)*g,.34*S(p-1.3)*g-1.1*(1-q)*f);both('pb',.25*S(p-.5)*q-.7*h,0,.12*w);both('or',.06*S(T*5)-.3*w,.1*S(T*3));add('tete',.06*S(T)-.3*w+.12*h+.05*kk,.16*S(T*2)*q);add('mach',mode==='attaque'?.42*w+.1*h:mode==='cri'?.4*kk+.06*kk*S(t*80):mode==='mort'?.2*f:.08+.06*S(T*3));
+    r.rx=mode==='marche'||mode==='course'?.38:mode==='attaque'?-.3*w+.45*h:0;r.z=-.15*w+.4*h;r.rz=.05*S(T*2)*q;if(q){r.air=1;r.y=-.07*S(p)+.06*S(T)-.12*h}else{r.die=1;r.rx=1.25*f}return{a,r}}
   if(ty==='serpent'){ // corps sans pattes : une onde de lacet le parcourt, le cou se dresse, la morsure le détend
     const N=o.seg,kk=mode==='cri'?ss(0,.2,t)*(1-ss(.8,1,t)):0,am=mode==='repos'?1.62+.03*S(T):mode==='attaque'?1.62+.1*w-1.25*h:mode==='mort'?1.62-.6*f:mode==='cri'?1.62+.08*kk:.95,ph=mode==='marche'||mode==='course'?T:mode==='mort'?.5*f:.06*S(T),cap_=u=>am*S(u*7.6-ph+.5);
     let c0=0;for(let i=0;i<N;i++){const c=cap_(i/N);add(i?'v'+i:'corps',0,c-c0);c0=c}const lv=mode==='mort'?0:mode==='attaque'?.3+.16*w-.17*h:mode==='cri'?.3+.14*kk:mode==='repos'?.27+.02*S(T):.15;
@@ -4612,5 +4618,8 @@ HU.preparer=function(m,gear,L){let M;m.o.traverse(x=>{if(x.isMesh)M=x});const g=
   m.prendre=ids=>{m.pris=ids;pose(m.niv)};m.niveau(0);return m};
 /* choix du niveau selon la distance, avec une marge pour éviter les clignotements */
 HU.selon=function(niv,d,q=1){const a=[4.5*q,14*q];return d<a[0]*(niv===0?1.15:1)?0:d<a[1]*(niv<=1?1.12:1)?1:2};
+
+/* le lecteur FBX glisse une lumière ambiante dans chaque personnage : on l'enlève, sinon la scène blanchit */
+{const pr=HU.preparer;HU.preparer=function(m,...a){const r=pr.call(HU,m,...a),L=[];m.G.traverse(x=>{if(x.isLight)L.push(x)});for(const l of L)l.parent.remove(l);return r}}
 
 ;PNJ.moteur={MO,HU};
