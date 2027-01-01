@@ -4421,7 +4421,16 @@ version 0.6.9
 /* Monstres de Fallout Pocket : chargement, matière, squelette et animations. Fait en code, aucun asset repris. */
 const MO=(()=>{
 const S=Math.sin,C=Math.cos,PI=Math.PI,cl=(x,a,b)=>Math.max(a,Math.min(b,x)),ss=(a,b,x)=>{x=cl((x-a)/(b-a),0,1);return x*x*(3-2*x)};
-const bytes=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer};
+/* données tassées par humains/tasser.py : "~mode" + base64(zlib) */
+const oct=s=>{if(typeof s!=='string')return s.slice?s.slice(0):s;const T=s[0]==='~',b=atob(T?s.slice(2):s),u0=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u0[i]=b.charCodeAt(i);if(!T)return u0;
+  const a=fflate.unzlibSync(u0),m=s.charCodeAt(1)-96;if(m<0)return a.byteOffset||a.length!==a.buffer.byteLength?a.slice():a;if(m<5){for(let i=m;i<a.length;i++)a[i]=a[i]+a[i-m]&255;return a.slice()}
+  const k=m-4,n=a.length>>1,o=new Uint16Array(n);for(let i=0;i<n;i++){const z=a[i]|a[n+i]<<8,d=z>>1^-(z&1);o[i]=(i<k?0:o[i-k])+d}return new Uint8Array(o.buffer)};
+/* corps humain : on remet sommets, triangles, normales et images à leur place dans le fichier */
+const fbx=R=>{if(typeof R==='string')return oct(R).buffer;const f=oct(R.f),D=new DataView(f.buffer,f.byteOffset),i16=s=>new Int16Array(oct(s).buffer),V=i16(R.V),P=i16(R.P),N=i16(R.N),U=i16(R.U),X=new Uint16Array(oct(R.X).buffer),cn=oct(R.cn),cu=oct(R.cu),O=R.o;
+  for(let i=0;i<P.length;i++)D.setFloat32(O[0]+i*4,P[i]/R.kp,true);for(let i=0;i<U.length;i++)D.setFloat32(O[3]+i*4,U[i]/R.ku,true);const vn=[],vu=[];let a=0,b=0;
+  for(let i=0;i<V.length;i++){const v=V[i];D.setInt32(O[1]+i*4,i%3===2?~v:v,true);const ln=vn[v]||(vn[v]=[]),lu=vu[v]||(vu[v]=[]);let q=cn[i]?ln[cn[i]-1]:(ln.push(a),a++),x=cu[i]?lu[cu[i]-1]:(lu.push(X[b]),X[b++]);for(let k=0;k<3;k++)D.setFloat32(O[2]+(i*3+k)*4,N[q*3+k]/1024,true);D.setInt32(O[4]+i*4,x,true)}
+  return f.byteOffset||f.length!==f.buffer.byteLength?f.slice().buffer:f.buffer};
+const bytes=s=>oct(s).buffer;
 /* ---------- matières : relief fin répétable, une couche par type ---------- */
 let texA;
 function textures(){if(texA)return texA;const N=256,L=12,H=[];let sd=11;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;
@@ -4629,14 +4638,14 @@ function creer(D,o={}){const J=D.bones.length,I={};D.bones.forEach((b,i)=>I[b[0]
     for(let b=0;b<J;b++){const e=mats[b].elements;for(let i=0;i<3;i++)for(let c=0;c<4;c++)buf[b*12+i*4+c]=e[c*4+i];buf[b*12+7]-=lo}tex.needsUpdate=true;api_.bas=lo;
     if(o.ailes)o.ailes(G,t)};
   const api={pas:m=>(pat?pat.pas(m):D.opt.type==='serpent'||D.opt.seg?D.opt.pas||1.2:1.4)*G.scale.x,G,mesh,mats,niveau,sol:api_,I,ou(n){const b=I[n];return new THREE.Vector3(...D.bones[b][1]).applyMatrix4(mats[b])},mode:'repos',t:0,uni,poser:calc,jouer(m){api.mode=m;api.t=0},maj(dt){api.t+=dt;uni.tps.value+=dt;const d=DUREE[api.mode]*(D.opt.vit||1)*(D.opt.lourd&&api.mode!=='repos'?1.35:1);let u=api.t/d;if(api.mode==='mort')u=Math.min(1,u);else if((api.mode==='attaque'||api.mode==='cri')&&u>1&&!api.boucle){api.jouer('repos');u=0}calc(api.mode,api.mode==='mort'?u:u%1)}};calc('repos',0);return api}
-return{creer,textures,DUREE}})();
+return{oct,fbx,creer,textures,DUREE}})();
 
 ;
 /* PNJ humains : corps Microsoft Rocketbox (licence MIT), habillage maison */
 const HU={};
 HU.tex=(u,srgb)=>new Promise((ok,ko)=>new THREE.TextureLoader().load(u,t=>{if(srgb)t.encoding=THREE.sRGBEncoding;t.anisotropy=8;t.wrapS=t.wrapT=THREE.RepeatWrapping;ok(t)},0,ko));
 HU.charger=async function(k,D,niveau='hipoly'){
-  const b=Uint8Array.from(atob(D.fbx),c=>c.charCodeAt(0)).buffer,o=new THREE.FBXLoader().parse(b,''),T={};
+  const b=MO.fbx(D.fbx),o=new THREE.FBXLoader().parse(b,''),T={};
   for(const n in D.tex)T[n]=await HU.tex(D.tex[n],/color/.test(n));
   const info=[],os={};o.traverse(m=>{if(m.isBone)os[m.name]=m});const del=[];
   o.traverse(m=>{if(!m.isMesh)return;info.push([m.name,(m.geometry.index?m.geometry.index.count:m.geometry.attributes.position.count)/3,[].concat(m.material).map(x=>x.name).join('+')]);if(!m.name.toLowerCase().includes('_'+niveau)&&!m.name.toLowerCase().startsWith(niveau)){del.push(m);return}
@@ -4653,7 +4662,7 @@ HU.ravager=function(m,r){let M;m.o.traverse(x=>{if(x.isMesh)M=x});const A=M.geom
  const ax=Math.abs(p.x);if(ax>r.xo&&p.y>r.yo[0]&&p.y<r.yo[1]){p.x=Math.sign(p.x)*(r.xo+(ax-r.xo)*r.ko);c=1}
  if(c){p.applyMatrix4(iv);A.setXYZ(i,p.x,p.y,p.z)}}A.needsUpdate=true};
 /* gilets épais affinés : décalages calculés par habits.py, en dixièmes de millimètre */
-HU.mincir=function(m,b){let M;m.o.traverse(x=>{if(x.isMesh)M=x});const d=new Int16Array(Uint8Array.from(atob(b),c=>c.charCodeAt(0)).buffer),A=M.geometry.attributes.position,mw=M.matrixWorld.clone(),iv=mw.clone().invert(),p=new THREE.Vector3();if(d.length!==A.count*3){console.error('mince : tailles différentes');return}for(let i=0;i<A.count;i++){if(!(d[3*i]||d[3*i+1]||d[3*i+2]))continue;p.fromBufferAttribute(A,i).applyMatrix4(mw);p.x+=d[3*i]/1e4;p.y+=d[3*i+1]/1e4;p.z+=d[3*i+2]/1e4;p.applyMatrix4(iv);A.setXYZ(i,p.x,p.y,p.z)}A.needsUpdate=true};
+HU.mincir=function(m,b){let M;m.o.traverse(x=>{if(x.isMesh)M=x});const d=new Int16Array(MO.oct(b).buffer),A=M.geometry.attributes.position,mw=M.matrixWorld.clone(),iv=mw.clone().invert(),p=new THREE.Vector3();if(d.length!==A.count*3){console.error('mince : tailles différentes');return}for(let i=0;i<A.count;i++){if(!(d[3*i]||d[3*i+1]||d[3*i+2]))continue;p.fromBufferAttribute(A,i).applyMatrix4(mw);p.x+=d[3*i]/1e4;p.y+=d[3*i+1]/1e4;p.z+=d[3*i+2]/1e4;p.applyMatrix4(iv);A.setXYZ(i,p.x,p.y,p.z)}A.needsUpdate=true};
 HU.habiller=function(m,gear){if(gear.opt.mince)HU.mincir(m,gear.opt.mince);if(gear.opt.ravage)HU.ravager(m,gear.opt.ravage);if(gear.opt.cache)m.o.traverse(x=>{if(x.isMesh){const p=x.geometry.attributes.position;for(const t of gear.opt.cache)for(let i=1;i<3;i++)p.setXYZ(t*3+i,p.getX(t*3),p.getY(t*3),p.getZ(t*3));p.needsUpdate=true}});m.o.traverse(x=>{if(x.isMesh&&!m.lin){m.lin=new THREE.Matrix3().setFromMatrix4(x.matrixWorld);m.mw=x.matrixWorld.clone();m.rp={};for(const n in m.os)m.rp[n.slice(6)]=new THREE.Vector3().setFromMatrixPosition(m.os[n].matrixWorld)}});const a=MO.creer(gear);m.G.add(a.G);m.eq=a;const inv=m.o.matrixWorld.clone().invert(),L=[];
   m.o.traverse(b=>{if(!b.isBone)return;let p=b,n;while(p&&!(n=OS_[p.name.slice(6)]))p=p.parent&&p.parent.isBone?p.parent:null;L.push({b,i:a.I[n||'bassin'],B:b.matrixWorld.clone(),n:b.name.slice(6),d:null})});
   // fermeture des doigts : axe perpendiculaire au doigt, vers la paume
@@ -4672,7 +4681,7 @@ HU.montrer=function(m,gear,pris){const g=m.eq.mesh.geometry;m.idx=m.idx||g.index
 
 ;
 /* niveaux de détail des humains : corps + équipement */
-HU.preparer=function(m,gear,L){let M;m.o.traverse(x=>{if(x.isMesh)M=x});const g=M.geometry,mk=(I,G)=>({i:new THREE.BufferAttribute(I,1),g:G}),u16=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new Uint16Array(u.buffer)};
+HU.preparer=function(m,gear,L){let M;m.o.traverse(x=>{if(x.isMesh)M=x});const g=M.geometry,mk=(I,G)=>({i:new THREE.BufferAttribute(I,1),g:G}),u16=s=>new Uint16Array(MO.oct(s).buffer);
   // niveau 0 : même forme, mais un seul appel de dessin par matière
   const par={};for(const x of g.groups.length?g.groups:[{start:0,count:g.attributes.position.count,materialIndex:0}])(par[M.material[x.materialIndex]&&M.material[x.materialIndex].name||'body']=par[M.material[x.materialIndex]&&M.material[x.materialIndex].name||'body']||{mi:x.materialIndex,l:[]}).l.push(x);
   const I0=new Uint16Array(g.attributes.position.count),G0=[];let k=0;for(const n in par){const s=k;for(const x of par[n].l)for(let i=0;i<x.count;i++)I0[k++]=x.start+i;G0.push({start:s,count:k-s,materialIndex:par[n].mi})}

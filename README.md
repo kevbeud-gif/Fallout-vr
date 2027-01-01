@@ -1,9 +1,26 @@
-# Wasteland Road 66 — essai technique
+# Wasteland Road 66
 
-Un morceau de désert du Nouveau-Mexique : la route cassée, la station-service (future base), le diner, un motel, un campement et quatre zones avec chargement au passage.
-Pas encore d'histoire ni d'ennemis : cet essai sert à mesurer la fluidité.
+Jeu d'aventure post-apocalyptique original dans le désert du Nouveau-Mexique, par Beud Entertainment.
+Il se joue dans le navigateur, sur téléphone, sur ordinateur et dans un casque VR.
 
-1. Ouvrir la page, puis **Nouvelle partie**.
-2. Toucher **MESURER 20 s** et attendre le résultat.
-3. Toucher **ZONE SUIVANTE** pour essayer le chargement.
-4. Toucher **CONSTRUIRE** : le jeu emmène dans la base et affiche les étapes.
+**Jouer : https://kevbeud-gif.github.io/Fallout-vr/**
+
+## Démarrer
+
+1. Toucher le logo pour jouer sur téléphone ou ordinateur, ou le badge VR pour jouer dans un casque.
+2. Choisir **Nouvelle partie**, puis la difficulté.
+3. Les commandes (doigt, clavier, manette, casque) sont dans le menu, page **Commandes**.
+
+La partie se sauvegarde toute seule. Il y a trois emplacements, que l'on peut exporter et importer.
+
+## Jouer hors ligne
+
+Dans **Options**, toucher **Jouer hors ligne** : tout le jeu est alors gardé sur l'appareil.
+
+## Fichiers
+
+- `index.html` : le jeu
+- `pnj/`, `armes/`, `voix/`, `icones/` : chargés au besoin
+- `sw.js`, `fichiers.json` : mode hors ligne
+
+Les licences et les auteurs des modèles sont dans la page **Crédits** du jeu et dans `pnj/LICENCE-Microsoft-Rocketbox.md`.
